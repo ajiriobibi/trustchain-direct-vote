@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#060a12">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="TrustChain">
+  <title>TrustChain · Direct Vote</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+    :root {
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --bg: #060a12;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background: var(--bg);
+      color: #e2e8f0;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+      min-height: 100dvh;
+    }
+
+    .font-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+    .bg-mesh {
+      background:
+        radial-gradient(ellipse 80% 50% at 20% -20%, rgba(16, 185, 129, 0.12), transparent),
+        radial-gradient(ellipse 60% 40% at 90% 10%, rgba(6, 182, 212, 0.08), transparent),
+        radial-gradient(ellipse 50% 30% at 50% 100%, rgba(168, 85, 247, 0.06), transparent),
+        var(--bg);
+    }
+
+    .glass {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .glass-card {
+      background: rgba(30, 41, 59, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .glow-emerald { box-shadow: 0 0 40px -10px rgba(16, 185, 129, 0.35); }
+    .glow-cyan { box-shadow: 0 0 40px -10px rgba(6, 182, 212, 0.3); }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 10px; }
+    ::-webkit-scrollbar-thumb:hover { background: #10b981; }
+
+    .nav-btn.active {
+      background: rgba(16, 185, 129, 0.12);
+      color: #34d399;
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .bnav-item.active { color: #34d399; }
+    .bnav-item.active .bnav-icon {
+      background: rgba(16, 185, 129, 0.18);
+      color: #34d399;
+    }
+
+    /* Fixed bottom nav – proper fit */
+    .bottom-nav {
+      padding-bottom: max(8px, var(--safe-bottom));
+      display: none;
+    }
+
+    @media (max-width: 768px) {
+      .top-tabs { display: none !important; }
+      .bottom-nav { display: flex !important; }
+      main { padding-bottom: 78px !important; }
+      .desktop-footer { display: none !important; }
+    }
+
+    #toast-container {
+      position: fixed;
+      top: 76px;
+      right: 12px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      backdrop-filter: blur(12px);
+      padding: 11px 14px;
+      border-radius: 14px;
+      font-size: 12px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+      animation: toastIn 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+      max-width: 270px;
+    }
+    .toast.out { animation: toastOut 0.3s ease forwards; }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateX(40px) scale(0.95); }
+      to { opacity: 1; transform: translateX(0) scale(1); }
+    }
+    @keyframes toastOut {
+      to { opacity: 0; transform: translateX(30px); }
+    }
+
+    .modal-backdrop {
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(8px);
+    }
+
+    .rank-1 { background: linear-gradient(135deg, #f59e0b, #d97706); color: #0f172a; }
+    .rank-2 { background: #475569; color: #f1f5f9; }
+    .rank-3 { background: #78350f; color: #fcd34d; }
+
+    button, select, input, label { min-height: 44px; }
+    .no-select { user-select: none; -webkit-user-select: none; }
+
+    #loader {
+      position: fixed;
+      inset: 0;
+      background: #060a12;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.5s ease, visibility 0.5s;
+    }
+    #loader.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .feed-enter {
+      animation: feedIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes feedIn {
+      from { opacity: 0; transform: translateY(-12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Live counter pulse */
+    .live-pulse {
+      animation: livePulse 0.6s ease;
+    }
+    @keyframes livePulse {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.04); color: #34d399; }
+      100% { transform: scale(1); }
+    }
+  </style>
+</head>
+<body class="bg-mesh min-h-screen flex flex-col selection:bg-emerald-500/80 selection:text-slate-950">
+
+  <!-- LOADER -->
+  <div id="loader">
+    <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-slate-950 text-2xl mb-5 shadow-lg shadow-emerald-500/30">
+      <i class="fa-solid fa-cube"></i>
+    </div>
+    <div class="text-lg font-bold tracking-tight bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">TrustChain</div>
+    <div class="text-xs text-slate-500 mt-2 font-mono">Initializing secure session…</div>
+    <div class="mt-6 w-32 h-1 bg-slate-800 rounded-full overflow-hidden">
+      <div class="h-full bg-gradient-to-r from-emerald-500 to-cyan-500 rounded-full" style="width:0%; animation: loadBar 1.6s ease forwards;"></div>
+    </div>
+  </div>
+  <style>@keyframes loadBar { to { width: 100%; } }</style>
+
+  <div id="toast-container"></div>
+
+  <!-- HEADER -->
+  <header class="border-b border-slate-800/70 bg-slate-950/80 sticky top-0 z-50 backdrop-blur-xl">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex justify-between items-center">
+      <div class="flex items-center gap-2.5 cursor-pointer no-select" onclick="switchTab('overview')">
+        <div class="bg-gradient-to-tr from-emerald-500 to-teal-400 p-2 rounded-xl text-slate-950 font-black shadow-lg shadow-emerald-500/25">
+          <i class="fa-solid fa-cube text-sm sm:text-base"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-lg sm:text-xl font-extrabold tracking-tight bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 bg-clip-text text-transparent">TrustChain</span>
+            <span class="text-[9px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full">Direct</span>
+          </div>
+          <p class="text-[9px] sm:text-[10px] text-slate-500 font-medium">Zero-Intermediary Protocol</p>
+        </div>
+      </div>
+
+      <div class="glass px-2.5 py-1.5 rounded-xl flex items-center gap-2 border border-slate-800/80">
+        <span class="relative flex h-2 w-2">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-70"></span>
+          <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+        </span>
+        <span class="text-[10px] sm:text-xs font-mono text-emerald-400 font-semibold">Live</span>
+        <span class="hidden sm:inline text-slate-700">|</span>
+        <span class="hidden sm:inline text-[10px] font-mono text-slate-400" id="blockNumber">#19,842,109</span>
+      </div>
+    </div>
+
+    <nav class="top-tabs border-t border-slate-800/50 bg-slate-950/40 px-4 sm:px-6">
+      <div class="max-w-7xl mx-auto flex gap-1.5 py-2 text-xs font-semibold overflow-x-auto">
+        <button id="nav-overview" onclick="switchTab('overview')" class="nav-btn active flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-transparent hover:border-slate-700/80 text-slate-400 hover:text-white transition whitespace-nowrap">
+          <i class="fa-solid fa-chart-pie"></i> Overview
+        </button>
+        <button id="nav-terminal" onclick="switchTab('terminal')" class="nav-btn flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-transparent hover:border-slate-700/80 text-slate-400 hover:text-white transition whitespace-nowrap">
+          <i class="fa-solid fa-vote-yea"></i> Cast Vote
+        </button>
+        <button id="nav-explorer" onclick="switchTab('explorer')" class="nav-btn flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-transparent hover:border-slate-700/80 text-slate-400 hover:text-white transition whitespace-nowrap">
+          <i class="fa-solid fa-magnifying-glass"></i> Explorer
+        </button>
+        <button id="nav-archive" onclick="switchTab('archive')" class="nav-btn flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-transparent hover:border-slate-700/80 text-slate-400 hover:text-white transition whitespace-nowrap">
+          <i class="fa-solid fa-box-archive"></i> Archive
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="flex-grow max-w-7xl w-full mx-auto p-3 sm:p-6 space-y-4 sm:space-y-6">
+
+    <!-- OVERVIEW -->
+    <section id="page-overview" class="space-y-4 sm:space-y-6">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="glass p-4 sm:p-5 rounded-2xl border-l-4 border-l-emerald-500 relative overflow-hidden">
+          <p class="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider">On-Chain Votes</p>
+          <p class="text-2xl sm:text-3xl font-black text-white mt-1.5 font-mono" id="overview-total-votes">18,492,031</p>
+          <p class="text-[10px] text-emerald-400 mt-1 flex items-center gap-1 font-mono">
+            <i class="fa-solid fa-bolt text-[9px]"></i>
+            <span id="recentVotes">+0</span> last min
+          </p>
+        </div>
+
+        <div class="glass p-4 sm:p-5 rounded-2xl border-l-4 border-l-cyan-500">
+          <p class="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider">Smart Contract</p>
+          <p class="text-xs sm:text-sm font-bold text-cyan-300 font-mono truncate mt-2">0x8F92…ELEC2026</p>
+          <p class="text-[10px] text-slate-500 mt-1">Immutable Master Ledger</p>
+        </div>
+
+        <div class="glass p-4 sm:p-5 rounded-2xl border-l-4 border-l-purple-500 col-span-2 sm:col-span-1">
+          <p class="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider">Active Scope</p>
+          <p class="text-base sm:text-xl font-bold text-purple-300 mt-1.5 leading-tight" id="overview-active-scope">Presidential</p>
+          <p class="text-[10px] text-purple-400/80 mt-1">Federal Republic of Nigeria</p>
+        </div>
+
+        <div class="glass p-4 sm:p-5 rounded-2xl border-l-4 border-l-amber-500 col-span-2 sm:col-span-1">
+          <p class="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider">Integrity</p>
+          <p class="text-base sm:text-xl font-bold text-amber-300 mt-1.5 font-mono">100.0%</p>
+          <p class="text-[10px] text-amber-400/80 mt-1">Zero Intermediary · Self-Audited</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-8 glass p-4 sm:p-6 rounded-2xl">
+          <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-3 mb-4">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                <i class="fa-solid fa-chart-column text-emerald-400"></i> Live Results
+              </h2>
+              <p class="text-[11px] text-slate-500">Updates in real time from contract state</p>
+            </div>
+            <select id="overviewScopeSelector" onchange="changeOverviewScope(this.value)"
+              class="bg-slate-900/80 border border-slate-700 text-xs rounded-xl px-3 py-2.5 font-medium text-emerald-400 focus:outline-none focus:border-emerald-500/50 w-full sm:w-auto">
+              <option value="Presidential">Presidential</option>
+              <option value="Senatorial">Senatorial (Lagos Central)</option>
+              <option value="HouseOfReps">House of Reps (Ikeja)</option>
+              <option value="Gubernatorial">Gubernatorial (Lagos)</option>
+              <option value="StateAssembly">State Assembly (Ikeja I)</option>
+              <option value="LocalGov">LGA Chairmanship (Ikeja)</option>
+            </select>
+          </div>
+          <div class="h-56 sm:h-72 w-full relative">
+            <canvas id="overviewChart"></canvas>
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 glass p-4 sm:p-6 rounded-2xl space-y-3">
+          <h3 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-trophy text-amber-400"></i> Leaderboard
+          </h3>
+          <div id="partyStandingsContainer" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <div class="glass p-4 sm:p-6 rounded-2xl">
+        <div class="flex justify-between items-center mb-3">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-receipt text-cyan-400"></i> Live Vote Stream
+            </h3>
+            <p class="text-[11px] text-slate-500">Votes landing on-chain in real time</p>
+          </div>
+          <span class="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse"></span> Streaming
+          </span>
+        </div>
+        <div id="liveTransactionFeed" class="space-y-2 max-h-64 sm:max-h-80 overflow-y-auto font-mono text-xs pr-1"></div>
+      </div>
+    </section>
+
+    <!-- VOTE TERMINAL -->
+    <section id="page-terminal" class="hidden max-w-2xl mx-auto space-y-4">
+      <div class="glass p-5 sm:p-8 rounded-2xl space-y-5 glow-emerald">
+        <div class="flex items-center gap-3">
+          <span class="p-2.5 bg-emerald-500/10 text-emerald-400 rounded-xl"><i class="fa-solid fa-user-check text-lg"></i></span>
+          <div>
+            <h2 class="text-lg sm:text-xl font-extrabold text-white">Direct Vote Terminal</h2>
+            <p class="text-[11px] text-slate-400">Secure · Remote · No polling unit required</p>
+          </div>
+        </div>
+
+        <div class="space-y-3 border-t border-slate-800/70 pt-5">
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-300">Step 1 · Voter Address</label>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="text" id="terminalAddress" placeholder="0x71C82… or NGA-88204-LAGOS"
+              class="flex-grow bg-slate-900/80 border border-slate-700 rounded-xl px-4 py-3 text-sm font-mono text-emerald-300 focus:outline-none focus:border-emerald-500/60 placeholder:text-slate-600">
+            <button onclick="autoFillAddress()" class="bg-slate-800 hover:bg-slate-700 active:scale-[0.98] text-slate-300 px-4 py-3 rounded-xl text-xs font-medium border border-slate-700 transition whitespace-nowrap">
+              <i class="fa-solid fa-dice me-1.5"></i> Generate Demo
+            </button>
+          </div>
+          <p class="text-[10px] text-slate-500 flex items-center gap-1.5">
+            <i class="fa-solid fa-shield-halved text-emerald-500"></i>
+            Your address represents eligibility on the registry
+          </p>
+        </div>
+
+        <div class="space-y-3 border-t border-slate-800/70 pt-5">
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-300">Step 2 · Election & Location</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Electoral Tier</label>
+              <select id="voteCategory" onchange="handleCategoryChange()" class="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-200 focus:border-emerald-500/50">
+                <optgroup label="Federal">
+                  <option value="Presidential">Presidential</option>
+                  <option value="Senatorial">Senatorial</option>
+                  <option value="HouseOfReps">House of Representatives</option>
+                </optgroup>
+                <optgroup label="State">
+                  <option value="Gubernatorial">Gubernatorial</option>
+                  <option value="StateAssembly">State House of Assembly</option>
+                </optgroup>
+                <optgroup label="Local">
+                  <option value="LocalGov">LGA Chairmanship</option>
+                </optgroup>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">State</label>
+              <select id="voteState" onchange="updateSubLocations()" class="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-200 focus:border-emerald-500/50">
+                <option value="Lagos">Lagos</option>
+                <option value="Kano">Kano</option>
+                <option value="Rivers">Rivers</option>
+                <option value="FCT">Abuja (FCT)</option>
+                <option value="Enugu">Enugu</option>
+              </select>
+            </div>
+          </div>
+          <div id="subLocationContainer" class="hidden">
+            <label id="subLocationLabel" class="block text-[11px] text-slate-400 mb-1">Constituency / District</label>
+            <select id="subLocationSelect" class="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-200 focus:border-emerald-500/50"></select>
+          </div>
+        </div>
+
+        <div class="space-y-3 border-t border-slate-800/70 pt-5">
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-300">Step 3 · Select Candidate</label>
+          <div id="candidateSelectionCards" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+        </div>
+
+        <div class="border-t border-slate-800/70 pt-5">
+          <button id="castBtn" onclick="castVoteOnChain()" class="w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 active:scale-[0.98] text-slate-950 font-black text-sm sm:text-base py-4 rounded-xl shadow-xl shadow-emerald-500/20 transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-lock"></i> Sign & Submit Direct Vote
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- EXPLORER (with Track My Votes) -->
+    <section id="page-explorer" class="hidden space-y-4">
+      <div class="glass p-5 sm:p-8 rounded-2xl space-y-5 glow-cyan">
+        <div>
+          <h2 class="text-lg sm:text-xl font-extrabold text-white flex items-center gap-2">
+            <i class="fa-solid fa-magnifying-glass text-cyan-400"></i> Contract & Address Inspector
+          </h2>
+          <p class="text-[11px] text-slate-400 mt-1">Inspect any election contract or individual voter record</p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <div class="relative flex-grow">
+            <i class="fa-solid fa-search absolute left-3.5 top-3.5 text-slate-500 text-sm"></i>
+            <input type="text" id="globalSearchInput" placeholder="Contract address or voter address…"
+              class="w-full bg-slate-900/80 border border-slate-700 rounded-xl pl-10 pr-4 py-3 text-sm font-mono text-cyan-300 focus:outline-none focus:border-cyan-500/50 placeholder:text-slate-600">
+          </div>
+          <button onclick="executeGlobalSearch()" class="bg-cyan-600 hover:bg-cyan-500 active:scale-[0.98] text-white font-bold px-5 py-3 rounded-xl text-sm transition whitespace-nowrap">
+            Inspect Ledger
+          </button>
+        </div>
+
+        <div class="flex flex-wrap gap-2 text-[11px] font-mono">
+          <span class="text-slate-500 self-center">Try:</span>
+          <button onclick="searchPreset('0x8F92-PRESIDENTIAL-CONTRACT')" class="bg-slate-800/80 hover:bg-slate-700 text-cyan-400 px-2.5 py-1.5 rounded-lg border border-slate-700/80 transition">Presidential Contract</button>
+        </div>
+      </div>
+
+      <!-- TRACK MY VOTES -->
+      <div class="glass p-5 sm:p-6 rounded-2xl space-y-4 border border-emerald-500/15">
+        <div class="flex items-center gap-2">
+          <span class="p-2 bg-emerald-500/10 text-emerald-400 rounded-lg"><i class="fa-solid fa-wallet"></i></span>
+          <div>
+            <h3 class="text-base font-bold text-white">Track My Votes</h3>
+            <p class="text-[11px] text-slate-400">Enter your wallet address to see every vote you have cast</p>
+          </div>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <input type="text" id="trackAddressInput" placeholder="Paste your voter / wallet address"
+            class="flex-grow bg-slate-900/80 border border-slate-700 rounded-xl px-4 py-3 text-sm font-mono text-emerald-300 focus:outline-none focus:border-emerald-500/50 placeholder:text-slate-600">
+          <button onclick="trackMyVotes()" class="bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-bold px-5 py-3 rounded-xl text-sm transition whitespace-nowrap">
+            <i class="fa-solid fa-location-crosshairs me-1.5"></i> Track Votes
+          </button>
+        </div>
+        <div id="trackResultDisplay" class="hidden space-y-3"></div>
+      </div>
+
+      <div id="searchResultDisplay" class="hidden glass p-5 rounded-2xl space-y-5"></div>
+    </section>
+
+    <!-- ARCHIVE -->
+    <section id="page-archive" class="hidden space-y-4">
+      <div class="glass p-5 rounded-2xl">
+        <h2 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-box-archive text-purple-400"></i> Immutable Archive
+        </h2>
+        <p class="text-[11px] text-slate-400 mt-1">Historical election states permanently stored on-chain</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="glass p-5 rounded-2xl space-y-3 hover:border-purple-500/40 transition group">
+          <div class="flex justify-between items-start">
+            <span class="text-[10px] font-mono text-purple-400 bg-purple-500/10 px-2 py-1 rounded-full border border-purple-500/20">Feb 2023</span>
+            <span class="text-[10px] text-slate-500">Archived</span>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white group-hover:text-purple-200 transition">2023 Presidential</h3>
+            <p class="text-[11px] text-slate-400">36 States + FCT</p>
+          </div>
+          <div class="space-y-1 text-[11px] font-mono border-t border-slate-800 pt-3 text-slate-300">
+            <div>Verified: 24,965,218</div>
+            <div>Winner: APC · Bola Ahmed Tinubu</div>
+          </div>
+          <button onclick="loadArchiveDetails('2023-pres')" class="w-full bg-slate-800/80 hover:bg-slate-700 text-slate-200 font-semibold py-2.5 rounded-xl text-xs border border-slate-700 transition">View Full Contract</button>
+        </div>
+
+        <div class="glass p-5 rounded-2xl space-y-3 hover:border-purple-500/40 transition group">
+          <div class="flex justify-between items-start">
+            <span class="text-[10px] font-mono text-purple-400 bg-purple-500/10 px-2 py-1 rounded-full border border-purple-500/20">Mar 2023</span>
+            <span class="text-[10px] text-slate-500">Archived</span>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white group-hover:text-purple-200 transition">2023 Lagos Gubernatorial</h3>
+            <p class="text-[11px] text-slate-400">State Electoral Contract</p>
+          </div>
+          <div class="space-y-1 text-[11px] font-mono border-t border-slate-800 pt-3 text-slate-300">
+            <div>Verified: 1,182,683</div>
+            <div>Winner: APC · Babajide Sanwo-Olu</div>
+          </div>
+          <button onclick="loadArchiveDetails('2023-lagos')" class="w-full bg-slate-800/80 hover:bg-slate-700 text-slate-200 font-semibold py-2.5 rounded-xl text-xs border border-slate-700 transition">View Full Contract</button>
+        </div>
+
+        <div class="glass p-5 rounded-2xl space-y-3 hover:border-purple-500/40 transition group">
+          <div class="flex justify-between items-start">
+            <span class="text-[10px] font-mono text-purple-400 bg-purple-500/10 px-2 py-1 rounded-full border border-purple-500/20">Sep 2024</span>
+            <span class="text-[10px] text-slate-500">Archived</span>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white group-hover:text-purple-200 transition">2024 Edo Gubernatorial</h3>
+            <p class="text-[11px] text-slate-400">Off-Cycle Direct Election</p>
+          </div>
+          <div class="space-y-1 text-[11px] font-mono border-t border-slate-800 pt-3 text-slate-300">
+            <div>Verified: 672,839</div>
+            <div>Winner: APC · Monday Okpebholo</div>
+          </div>
+          <button onclick="loadArchiveDetails('2024-edo')" class="w-full bg-slate-800/80 hover:bg-slate-700 text-slate-200 font-semibold py-2.5 rounded-xl text-xs border border-slate-700 transition">View Full Contract</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- BOTTOM NAV – properly fitted icons -->
+  <nav class="bottom-nav fixed bottom-0 left-0 right-0 bg-slate-950/95 backdrop-blur-xl border-t border-slate-800/80 z-50">
+    <div class="flex justify-between items-center w-full max-w-lg mx-auto px-2 pt-1.5">
+      <button onclick="switchTab('overview')" id="bnav-overview" class="bnav-item active flex-1 flex flex-col items-center gap-0.5 py-1 text-emerald-400 min-w-0">
+        <div class="bnav-icon w-9 h-7 rounded-lg flex items-center justify-center transition text-base">
+          <i class="fa-solid fa-chart-pie"></i>
+        </div>
+        <span class="text-[9px] font-semibold leading-tight truncate w-full text-center">Overview</span>
+      </button>
+      <button onclick="switchTab('terminal')" id="bnav-terminal" class="bnav-item flex-1 flex flex-col items-center gap-0.5 py-1 text-slate-500 min-w-0">
+        <div class="bnav-icon w-9 h-7 rounded-lg flex items-center justify-center transition text-base">
+          <i class="fa-solid fa-vote-yea"></i>
+        </div>
+        <span class="text-[9px] font-semibold leading-tight truncate w-full text-center">Vote</span>
+      </button>
+      <button onclick="switchTab('explorer')" id="bnav-explorer" class="bnav-item flex-1 flex flex-col items-center gap-0.5 py-1 text-slate-500 min-w-0">
+        <div class="bnav-icon w-9 h-7 rounded-lg flex items-center justify-center transition text-base">
+          <i class="fa-solid fa-magnifying-glass"></i>
+        </div>
+        <span class="text-[9px] font-semibold leading-tight truncate w-full text-center">Explorer</span>
+      </button>
+      <button onclick="switchTab('archive')" id="bnav-archive" class="bnav-item flex-1 flex flex-col items-center gap-0.5 py-1 text-slate-500 min-w-0">
+        <div class="bnav-icon w-9 h-7 rounded-lg flex items-center justify-center transition text-base">
+          <i class="fa-solid fa-box-archive"></i>
+        </div>
+        <span class="text-[9px] font-semibold leading-tight truncate w-full text-center">Archive</span>
+      </button>
+    </div>
+  </nav>
+
+  <footer class="desktop-footer border-t border-slate-800/80 bg-slate-950/80 py-4 text-center text-xs text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-2">
+      <span class="font-semibold text-slate-400">TrustChain Direct Voting Engine</span>
+      <span class="font-mono text-emerald-400/90 text-[11px]">Master Hash · 0x8F92…NIG-ELEC2026</span>
+    </div>
+  </footer>
+
+  <!-- VOTE SUCCESS MODAL -->
+  <div id="voteModal" class="fixed inset-0 z-[90] hidden items-center justify-center p-4 modal-backdrop">
+    <div class="glass max-w-sm w-full rounded-2xl p-6 text-center space-y-4 border border-emerald-500/20 shadow-2xl">
+      <div class="w-16 h-16 mx-auto rounded-full bg-emerald-500/15 flex items-center justify-center text-emerald-400 text-3xl">
+        <i class="fa-solid fa-check"></i>
+      </div>
+      <div>
+        <h3 class="text-lg font-bold text-white">Vote Confirmed</h3>
+        <p class="text-xs text-slate-400 mt-1">Successfully broadcast to the smart contract</p>
+      </div>
+      <div class="glass-card rounded-xl p-3 text-left text-[11px] font-mono space-y-1.5">
+        <div class="flex justify-between gap-2"><span class="text-slate-500">Party</span><span id="modalParty" class="text-emerald-400 font-bold"></span></div>
+        <div class="flex justify-between gap-2"><span class="text-slate-500">Tx Hash</span><span id="modalHash" class="text-cyan-300 truncate"></span></div>
+        <div class="flex justify-between gap-2"><span class="text-slate-500">Address</span><span id="modalAddr" class="text-slate-300 truncate"></span></div>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="closeVoteModal(true)" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-3 rounded-xl text-sm transition">
+          Track This Vote
+        </button>
+        <button onclick="closeVoteModal(false)" class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl text-sm transition">
+          Live Results
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ====================== STATE ======================
+    const electionData = {
+      Presidential: {
+        title: 'Presidential Election', short: 'Presidential',
+        contract: '0x8F92-PRESIDENTIAL-CONTRACT',
+        parties: {
+          'APC':  { candidate: 'Bola Ahmed Tinubu', votes: 8792031, color: '#10b981' },
+          'PDP':  { candidate: 'Atiku Abubakar', votes: 6982010, color: '#06b6d4' },
+          'LP':   { candidate: 'Peter Obi', votes: 6102930, color: '#a855f7' },
+          'NNPP': { candidate: 'Rabiu Kwankwaso', votes: 1482010, color: '#f59e0b' }
+        }
+      },
+      Senatorial: {
+        title: 'Senatorial (Lagos Central)', short: 'Senatorial',
+        contract: '0x32A1-SENATE-LAGOS-CENTRAL',
+        parties: {
+          'APC': { candidate: 'Wasiu Sanni Eshinlokun', votes: 240912, color: '#10b981' },
+          'PDP': { candidate: 'Gomes Francis', votes: 110293, color: '#06b6d4' },
+          'LP':  { candidate: 'Abiru Abiodun', votes: 98201, color: '#a855f7' }
+        }
+      },
+      HouseOfReps: {
+        title: 'House of Reps (Ikeja)', short: 'House of Reps',
+        contract: '0x9910-HOR-IKEJA-FED-CONST',
+        parties: {
+          'APC': { candidate: 'James Abiodun Faleke', votes: 48920, color: '#10b981' },
+          'PDP': { candidate: 'Mutiu Okunola', votes: 21902, color: '#06b6d4' },
+          'LP':  { candidate: 'Kunle Okunola', votes: 19820, color: '#a855f7' }
+        }
+      },
+      Gubernatorial: {
+        title: 'Gubernatorial (Lagos)', short: 'Gubernatorial',
+        contract: '0x1092-GOV-LAGOS-STATE',
+        parties: {
+          'APC': { candidate: 'Babajide Sanwo-Olu', votes: 762192, color: '#10b981' },
+          'LP':  { candidate: 'Gbadebo Rhodes-Vivour', votes: 312320, color: '#a855f7' },
+          'PDP': { candidate: 'Abdul-Azeez Adediran', votes: 62400, color: '#06b6d4' }
+        }
+      },
+      StateAssembly: {
+        title: 'State Assembly (Ikeja I)', short: 'State Assembly',
+        contract: '0x4421-HOA-IKEJA-CONST-1',
+        parties: {
+          'APC': { candidate: 'Seyi Lawal', votes: 28400, color: '#10b981' },
+          'LP':  { candidate: 'John Ogundele', votes: 14200, color: '#a855f7' },
+          'PDP': { candidate: 'Bisi Olagoke', votes: 5200, color: '#06b6d4' }
+        }
+      },
+      LocalGov: {
+        title: 'LGA Chairmanship (Ikeja)', short: 'LGA Chairmanship',
+        contract: '0x7701-LGA-IKEJA-CHAIRMAN',
+        parties: {
+          'APC': { candidate: 'Engr. Mojeed Balogun', votes: 34920, color: '#10b981' },
+          'PDP': { candidate: 'Adewale Sunday', votes: 12400, color: '#06b6d4' },
+          'LP':  { candidate: 'Emeka Nwachukwu', votes: 11200, color: '#a855f7' }
+        }
+      }
+    };
+
+    // Personal vote history: address → array of vote records
+    const voterHistory = {};
+
+    let overviewChartInstance = null;
+    let activeScopeKey = 'Presidential';
+    let totalVotes = 18492031;
+    let displayedVotes = 18492031;   // for smooth live counting
+    let recentVotesCount = 0;
+    let currentBlock = 19842109;
+    let currentTab = 'overview';
+    let pendingModal = null;
+    let chartNeedsUpdate = false;
+
+    // ====================== TOAST ======================
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'toast';
+      toast.innerHTML = `
+        <div class="flex items-start gap-2.5">
+          <i class="fa-solid ${type === 'success' ? 'fa-circle-check text-emerald-400' : 'fa-info-circle text-cyan-400'} mt-0.5"></i>
+          <div class="text-slate-200 leading-snug">${message}</div>
+        </div>`;
+      container.appendChild(toast);
+      setTimeout(() => { toast.classList.add('out'); setTimeout(() => toast.remove(), 300); }, 3200);
+    }
+
+    // ====================== NAVIGATION ======================
+    function switchTab(tabId) {
+      const tabs = ['overview', 'terminal', 'explorer', 'archive'];
+      tabs.forEach(t => {
+        document.getElementById(`page-${t}`).classList.add('hidden');
+        document.getElementById(`nav-${t}`)?.classList.remove('active');
+        const b = document.getElementById(`bnav-${t}`);
+        if (b) {
+          b.classList.remove('active', 'text-emerald-400');
+          b.classList.add('text-slate-500');
+        }
+      });
+
+      document.getElementById(`page-${tabId}`).classList.remove('hidden');
+      document.getElementById(`nav-${tabId}`)?.classList.add('active');
+      const activeB = document.getElementById(`bnav-${tabId}`);
+      if (activeB) {
+        activeB.classList.add('active', 'text-emerald-400');
+        activeB.classList.remove('text-slate-500');
+      }
+
+      currentTab = tabId;
+      if (tabId === 'overview') {
+        renderOverviewChart(activeScopeKey);
+        chartNeedsUpdate = false;
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ====================== SMOOTH LIVE COUNTER ======================
+    function animateLiveCounter() {
+      const el = document.getElementById('overview-total-votes');
+      if (displayedVotes < totalVotes) {
+        const diff = totalVotes - displayedVotes;
+        // Accelerate based on how far behind we are
+        const step = Math.max(1, Math.ceil(diff * 0.12));
+        displayedVotes = Math.min(totalVotes, displayedVotes + step);
+        el.textContent = displayedVotes.toLocaleString();
+        el.classList.add('live-pulse');
+        setTimeout(() => el.classList.remove('live-pulse'), 600);
+      } else if (displayedVotes > totalVotes) {
+        displayedVotes = totalVotes;
+        el.textContent = displayedVotes.toLocaleString();
+      }
+      requestAnimationFrame(animateLiveCounter);
+    }
+
+    function updateRecentDisplay() {
+      document.getElementById('recentVotes').textContent = `+${recentVotesCount}`;
+    }
+
+    // ====================== CHART & STANDINGS ======================
+    function renderOverviewChart(scopeKey) {
+      activeScopeKey = scopeKey;
+      const scopeData = electionData[scopeKey];
+      document.getElementById('overview-active-scope').textContent = scopeData.short || scopeData.title;
+
+      const labels = Object.keys(scopeData.parties);
+      const votes = labels.map(p => scopeData.parties[p].votes);
+      const colors = labels.map(p => scopeData.parties[p].color);
+      const totalScopeVotes = votes.reduce((a, b) => a + b, 0);
+
+      // Standings
+      const container = document.getElementById('partyStandingsContainer');
+      container.innerHTML = '';
+      const sorted = labels.map(p => ({ key: p, ...scopeData.parties[p] }))
+        .sort((a, b) => b.votes - a.votes);
+
+      sorted.forEach((p, idx) => {
+        const pct = ((p.votes / totalScopeVotes) * 100).toFixed(1);
+        const rankClass = idx === 0 ? 'rank-1' : idx === 1 ? 'rank-2' : idx === 2 ? 'rank-3' : 'bg-slate-700 text-slate-300';
+        const card = document.createElement('div');
+        card.className = 'glass-card p-3 rounded-xl space-y-1.5 border border-slate-800/80';
+        card.innerHTML = `
+          <div class="flex justify-between items-center text-xs">
+            <span class="font-extrabold text-white flex items-center gap-2">
+              <span class="w-5 h-5 rounded-md ${rankClass} text-[10px] font-black flex items-center justify-center">${idx + 1}</span>
+              <span class="w-2 h-2 rounded-full" style="background:${p.color}"></span>
+              ${p.key}
+            </span>
+            <span class="font-mono text-emerald-400 font-bold">${pct}%</span>
+          </div>
+          <div class="text-[11px] text-slate-400 truncate pl-7">${p.candidate}</div>
+          <div class="w-full bg-slate-800/80 h-1.5 rounded-full overflow-hidden">
+            <div class="h-full rounded-full transition-all duration-700 ease-out" style="width:${pct}%;background:${p.color}"></div>
+          </div>
+          <div class="text-[10px] text-slate-500 font-mono text-right">${p.votes.toLocaleString()} votes</div>
+        `;
+        container.appendChild(card);
+      });
+
+      // Chart – update in place when possible for smoother live feel
+      const ctx = document.getElementById('overviewChart').getContext('2d');
+      if (overviewChartInstance && overviewChartInstance.data.labels.join() === labels.join()) {
+        overviewChartInstance.data.datasets[0].data = votes;
+        overviewChartInstance.update('active');
+      } else {
+        if (overviewChartInstance) overviewChartInstance.destroy();
+        overviewChartInstance = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{
+              data: votes,
+              backgroundColor: colors.map(c => c + 'cc'),
+              borderColor: colors,
+              borderWidth: 1.5,
+              borderRadius: 8,
+              borderSkipped: false
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 650, easing: 'easeOutQuart' },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: 'rgba(15,23,42,0.95)',
+                titleFont: { family: 'JetBrains Mono', size: 11 },
+                bodyFont: { family: 'JetBrains Mono', size: 12 },
+                padding: 10,
+                cornerRadius: 10,
+                callbacks: { label: (ctx) => ` ${ctx.parsed.y.toLocaleString()} votes` }
+              }
+            },
+            scales: {
+              y: {
+                ticks: {
+                  color: '#64748b',
+                  font: { size: 10, family: 'JetBrains Mono' },
+                  callback: v => v >= 1e6 ? (v/1e6).toFixed(1)+'M' : v >= 1e3 ? (v/1e3).toFixed(0)+'k' : v
+                },
+                grid: { color: 'rgba(255,255,255,0.04)' },
+                border: { display: false }
+              },
+              x: {
+                ticks: { color: '#e2e8f0', font: { weight: '700', size: 11 } },
+                grid: { display: false },
+                border: { display: false }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    function changeOverviewScope(val) {
+      renderOverviewChart(val);
+      chartNeedsUpdate = false;
+    }
+
+    // ====================== FEED ======================
+    function addFeedTransaction(addr, scope, selection, hash, isNew = true) {
+      const feed = document.getElementById('liveTransactionFeed');
+      const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const div = document.createElement('div');
+      div.className = `glass-card p-2.5 sm:p-3 rounded-xl flex flex-col sm:flex-row justify-between sm:items-center gap-1.5 ${isNew ? 'feed-enter border-emerald-500/25' : ''}`;
+      div.innerHTML = `
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-emerald-400 font-bold font-mono text-[11px] truncate max-w-[110px]">${addr}</span>
+            <span class="text-[9px] bg-slate-800/80 text-slate-300 px-1.5 py-0.5 rounded border border-slate-700/80">${scope}</span>
+          </div>
+          <div class="text-slate-300 text-[10px] mt-0.5">Voted <strong class="text-white">${selection}</strong></div>
+        </div>
+        <div class="text-right text-[9px] text-slate-500 font-mono shrink-0">
+          <div class="truncate max-w-[90px]">${hash}</div>
+          <div class="text-emerald-400/70 flex items-center justify-end gap-1">
+            <span class="w-1 h-1 bg-emerald-400 rounded-full"></span> ${time}
+          </div>
+        </div>`;
+      feed.insertBefore(div, feed.firstChild);
+      while (feed.children.length > 28) feed.removeChild(feed.lastChild);
+    }
+
+    // ====================== TERMINAL ======================
+    function autoFillAddress() {
+      const hex = '0x' + Array.from({ length: 8 }, () => Math.floor(Math.random() * 16).toString(16)).join('').toUpperCase();
+      document.getElementById('terminalAddress').value = hex;
+    }
+
+    function handleCategoryChange() {
+      updateSubLocations();
+      updateCandidateRadioCards();
+    }
+
+    function updateSubLocations() {
+      const cat = document.getElementById('voteCategory').value;
+      const state = document.getElementById('voteState').value;
+      const sub = document.getElementById('subLocationContainer');
+      const label = document.getElementById('subLocationLabel');
+      const select = document.getElementById('subLocationSelect');
+
+      if (cat === 'Presidential') {
+        sub.classList.add('hidden');
+        return;
+      }
+      sub.classList.remove('hidden');
+      select.innerHTML = '';
+
+      if (cat === 'Senatorial') {
+        label.textContent = `${state} Senatorial District`;
+        [`${state} Central`, `${state} North`, `${state} East`].forEach(d => select.innerHTML += `<option>${d}</option>`);
+      } else if (cat === 'HouseOfReps') {
+        label.textContent = `${state} Federal Constituency`;
+        [`${state} Ikeja Federal Const.`, `${state} Surulere I`, `${state} Eti-Osa`].forEach(d => select.innerHTML += `<option>${d}</option>`);
+      } else {
+        label.textContent = `${state} Local Government Area`;
+        [`Ikeja LGA`, `Lagos Island LGA`, `Surulere LGA`, `Alimosho LGA`].forEach(d => select.innerHTML += `<option>${d}</option>`);
+      }
+      updateCandidateRadioCards();
+    }
+
+    function updateCandidateRadioCards() {
+      const cat = document.getElementById('voteCategory').value;
+      const container = document.getElementById('candidateSelectionCards');
+      container.innerHTML = '';
+      const data = electionData[cat] || electionData.Presidential;
+
+      Object.entries(data.parties).forEach(([key, p], i) => {
+        const card = document.createElement('label');
+        card.className = 'cursor-pointer glass-card p-3.5 rounded-xl border border-slate-700/80 hover:border-emerald-500/50 has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-500/5 flex flex-col justify-between gap-2 transition';
+        card.innerHTML = `
+          <div class="flex justify-between items-center">
+            <span class="font-black text-base text-white">${key}</span>
+            <input type="radio" name="candidateChoice" value="${key}" ${i === 0 ? 'checked' : ''} class="accent-emerald-500 w-4 h-4">
+          </div>
+          <div class="text-[11px] text-slate-300 font-medium leading-tight">${p.candidate}</div>`;
+        container.appendChild(card);
+      });
+    }
+
+    function recordVoterVote(addr, record) {
+      const key = addr.toLowerCase().trim();
+      if (!voterHistory[key]) voterHistory[key] = [];
+      voterHistory[key].unshift(record);
+    }
+
+    function castVoteOnChain() {
+      const addr = document.getElementById('terminalAddress').value.trim();
+      const cat = document.getElementById('voteCategory').value;
+      const party = document.querySelector('input[name="candidateChoice"]:checked')?.value;
+
+      if (!addr) {
+        showToast('Please enter or generate a voter address', 'info');
+        return;
+      }
+
+      if (electionData[cat]?.parties[party]) {
+        electionData[cat].parties[party].votes += 1;
+        totalVotes += 1;
+        recentVotesCount += 1;
+        updateRecentDisplay();
+        chartNeedsUpdate = true;
+      }
+
+      const hash = '0x' + Math.random().toString(16).substring(2, 10).toUpperCase();
+      const candidate = electionData[cat].parties[party].candidate;
+      const shortName = candidate.split(' ').pop();
+
+      addFeedTransaction(addr, cat, `${party} (${shortName})`, hash);
+
+      // Store for tracking
+      recordVoterVote(addr, {
+        scope: cat,
+        party,
+        candidate,
+        hash,
+        block: currentBlock,
+        time: new Date().toISOString()
+      });
+
+      pendingModal = { party: `${party} · ${shortName}`, hash, addr, cat };
+      document.getElementById('modalParty').textContent = pendingModal.party;
+      document.getElementById('modalHash').textContent = hash;
+      document.getElementById('modalAddr').textContent = addr;
+      document.getElementById('voteModal').classList.remove('hidden');
+      document.getElementById('voteModal').classList.add('flex');
+    }
+
+    function closeVoteModal(track) {
+      document.getElementById('voteModal').classList.add('hidden');
+      document.getElementById('voteModal').classList.remove('flex');
+
+      if (track && pendingModal) {
+        switchTab('explorer');
+        document.getElementById('trackAddressInput').value = pendingModal.addr;
+        trackMyVotes();
+      } else {
+        switchTab('overview');
+        if (pendingModal?.cat) {
+          changeOverviewScope(pendingModal.cat);
+          document.getElementById('overviewScopeSelector').value = pendingModal.cat;
+        }
+      }
+      pendingModal = null;
+    }
+
+    // ====================== TRACK MY VOTES ======================
+    function trackMyVotes() {
+      const raw = document.getElementById('trackAddressInput').value.trim();
+      const display = document.getElementById('trackResultDisplay');
+
+      if (!raw) {
+        showToast('Enter your wallet / voter address', 'info');
+        return;
+      }
+
+      const key = raw.toLowerCase();
+      const history = voterHistory[key] || [];
+
+      display.classList.remove('hidden');
+
+      if (history.length === 0) {
+        // Demo: if it looks like a real address, show a sample record
+        display.innerHTML = `
+          <div class="glass-card p-4 rounded-xl text-center space-y-2">
+            <div class="text-slate-400 text-sm">No votes found for this address yet.</div>
+            <p class="text-[11px] text-slate-500">Cast a vote with this address in the Vote tab, then come back here to track it.</p>
+            <button onclick="switchTab('terminal')" class="mt-2 text-xs text-emerald-400 font-semibold hover:underline">Go to Vote Terminal →</button>
+          </div>`;
+        return;
+      }
+
+      display.innerHTML = `
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-xs text-slate-400">Found <strong class="text-emerald-400">${history.length}</strong> vote(s) for</span>
+          <span class="text-[10px] font-mono text-cyan-300 truncate max-w-[160px]">${raw}</span>
+        </div>
+        <div class="space-y-2.5">
+          ${history.map((v, i) => `
+            <div class="glass-card p-3.5 rounded-xl border border-slate-800/80 space-y-2">
+              <div class="flex justify-between items-start gap-2">
+                <div>
+                  <div class="text-sm font-bold text-white">${v.party} <span class="text-slate-400 font-normal">· ${v.candidate.split(' ').pop()}</span></div>
+                  <div class="text-[11px] text-slate-400 mt-0.5">${v.scope}</div>
+                </div>
+                <span class="text-[9px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded-full border border-emerald-500/20">Confirmed</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-[10px] font-mono text-slate-400 pt-1 border-t border-slate-800/60">
+                <div>Tx: <span class="text-cyan-300">${v.hash}</span></div>
+                <div class="text-right">Block #${v.block.toLocaleString()}</div>
+                <div class="col-span-2 text-slate-500">${new Date(v.time).toLocaleString()}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>`;
+    }
+
+    // ====================== SEARCH ======================
+    function executeGlobalSearch() {
+      const query = document.getElementById('globalSearchInput').value.trim();
+      const display = document.getElementById('searchResultDisplay');
+      if (!query) {
+        showToast('Enter a contract or voter address', 'info');
+        return;
+      }
+      display.classList.remove('hidden');
+
+      if (query.includes('CONTRACT') || query.startsWith('0x8F92') || query.includes('ARCHIVE') || query.includes('GOV')) {
+        const parties = electionData.Presidential.parties;
+        display.innerHTML = `
+          <div class="border-b border-slate-800 pb-4 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
+            <div>
+              <span class="text-[10px] text-slate-400 uppercase tracking-wider">Smart Contract</span>
+              <h3 class="text-base sm:text-lg font-mono text-cyan-400 font-bold mt-1 break-all">${query}</h3>
+            </div>
+            <span class="bg-emerald-500/10 text-emerald-400 text-[10px] font-mono px-2.5 py-1 rounded-full border border-emerald-500/20 self-start">Active</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono">
+            <div class="glass-card p-3.5 rounded-xl"><span class="text-slate-400">State</span><div class="text-white font-bold mt-1">Verified & Locked</div></div>
+            <div class="glass-card p-3.5 rounded-xl"><span class="text-slate-400">Total Votes</span><div class="text-emerald-400 font-bold mt-1">${totalVotes.toLocaleString()}</div></div>
+            <div class="glass-card p-3.5 rounded-xl"><span class="text-slate-400">Intermediaries</span><div class="text-purple-400 font-bold mt-1">0 · Fully Direct</div></div>
+          </div>
+          <div class="space-y-2">
+            <h4 class="text-sm font-bold text-white">On-Chain Breakdown</h4>
+            <div class="glass-card p-3.5 rounded-xl text-xs font-mono space-y-2">
+              ${Object.entries(parties).map(([k, v]) =>
+                `<div class="flex justify-between"><span>${k} (${v.candidate.split(' ').pop()})</span><span class="font-bold" style="color:${v.color}">${v.votes.toLocaleString()}</span></div>`
+              ).join('')}
+            </div>
+          </div>`;
+      } else {
+        // Also check personal history
+        const hist = voterHistory[query.toLowerCase()] || [];
+        display.innerHTML = `
+          <div class="border-b border-slate-800 pb-4 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
+            <div>
+              <span class="text-[10px] text-slate-400 uppercase tracking-wider">Voter Address</span>
+              <h3 class="text-base sm:text-lg font-mono text-emerald-400 font-bold mt-1 break-all">${query}</h3>
+            </div>
+            <span class="bg-cyan-500/10 text-cyan-400 text-[10px] font-mono px-2.5 py-1 rounded-full border border-cyan-500/20 self-start">Verified Voter</span>
+          </div>
+          <div class="glass-card p-4 rounded-xl space-y-2.5 font-mono text-xs">
+            <div class="flex justify-between"><span class="text-slate-400">Status</span><span class="text-emerald-400">${hist.length ? 'Vote(s) Cast' : 'Eligible'}</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Votes Found</span><span class="text-white font-bold">${hist.length}</span></div>
+            ${hist.length ? `
+              <div class="flex justify-between"><span class="text-slate-400">Latest Choice</span><span class="text-emerald-400 font-bold">${hist[0].party} · ${hist[0].candidate.split(' ').pop()}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Latest Tx</span><span class="text-cyan-300">${hist[0].hash}</span></div>
+            ` : `
+              <div class="flex justify-between"><span class="text-slate-400">Election</span><span class="text-white">—</span></div>
+            `}
+          </div>
+          ${hist.length ? `<button onclick="document.getElementById('trackAddressInput').value='${query}';trackMyVotes();document.getElementById('trackResultDisplay').scrollIntoView({behavior:'smooth'})" class="w-full text-xs text-emerald-400 font-semibold py-2 hover:underline">View full vote history →</button>` : ''}`;
+      }
+    }
+
+    function searchPreset(p) {
+      document.getElementById('globalSearchInput').value = p;
+      executeGlobalSearch();
+    }
+
+    function loadArchiveDetails(key) {
+      switchTab('explorer');
+      const map = {
+        '2023-pres': '0x2023-PRES-NIG-ARCHIVE',
+        '2023-lagos': '0x2023-GOV-LAGOS-STATE',
+        '2024-edo': '0x2024-GOV-EDO-STATE'
+      };
+      if (map[key]) searchPreset(map[key]);
+    }
+
+    // ====================== LIVE SIMULATION ======================
+    function simulateLiveVote() {
+      const scopes = Object.keys(electionData);
+      const scope = Math.random() > 0.42 ? 'Presidential' : scopes[Math.floor(Math.random() * scopes.length)];
+      const parties = Object.keys(electionData[scope].parties);
+      const party = parties[Math.floor(Math.random() * parties.length)];
+      const amount = Math.floor(Math.random() * 16) + 1;
+
+      electionData[scope].parties[party].votes += amount;
+      totalVotes += amount;
+      recentVotesCount += amount;
+      updateRecentDisplay();
+
+      const addr = '0x' + Math.random().toString(16).slice(2, 6).toUpperCase() + '…' + Math.random().toString(16).slice(2, 5).toUpperCase();
+      const hash = '0x' + Math.random().toString(16).slice(2, 9).toUpperCase();
+      const shortName = electionData[scope].parties[party].candidate.split(' ').pop();
+
+      addFeedTransaction(addr, scope, `${party} (${shortName})`, hash);
+
+      if (Math.random() > 0.55) {
+        currentBlock++;
+        document.getElementById('blockNumber').textContent = `#${currentBlock.toLocaleString()}`;
+      }
+
+      // Always mark chart for update; render immediately if on overview
+      chartNeedsUpdate = true;
+      if (currentTab === 'overview') {
+        renderOverviewChart(activeScopeKey);
+        chartNeedsUpdate = false;
+      }
+
+      if (Math.random() > 0.78) {
+        showToast(`+${amount} votes · ${party} · ${scope}`);
+      }
+    }
+
+    function startLiveSimulation() {
+      const delay = 2600 + Math.random() * 3800;
+      setTimeout(() => {
+        simulateLiveVote();
+        if (Math.random() > 0.62) setTimeout(simulateLiveVote, 280 + Math.random() * 450);
+        if (Math.random() > 0.82) setTimeout(simulateLiveVote, 600 + Math.random() * 350);
+        startLiveSimulation();
+      }, delay);
+    }
+
+    setInterval(() => {
+      recentVotesCount = Math.max(0, Math.floor(recentVotesCount * 0.32));
+      updateRecentDisplay();
+    }, 52000);
+
+    // ====================== INIT ======================
+    window.addEventListener('load', () => {
+      setTimeout(() => document.getElementById('loader').classList.add('hidden'), 1700);
+
+      handleCategoryChange();
+      renderOverviewChart('Presidential');
+      updateRecentDisplay();
+
+      // Seed some history for the sample voter
+      recordVoterVote('0x71C82910392A', {
+        scope: 'Presidential',
+        party: 'APC',
+        candidate: 'Bola Ahmed Tinubu',
+        hash: '0x99A812FF',
+        block: 19842098,
+        time: new Date(Date.now() - 3600000).toISOString()
+      });
+
+      const seeds = [
+        ['0x91A…201A', 'Presidential', 'APC (Tinubu)', '0x88F102A'],
+        ['0x42B…901F', 'Presidential', 'LP (Obi)', '0x7129A8C'],
+        ['0x88C…3301', 'Senatorial', 'PDP (Francis)', '0x331092B'],
+        ['0x11D…772B', 'Gubernatorial', 'APC (Sanwo-Olu)', '0xA91F02C'],
+        ['0x55E…119C', 'Presidential', 'PDP (Atiku)', '0xB3C8190']
+      ];
+      seeds.forEach(([a, s, sel, h]) => addFeedTransaction(a, s, sel, h, false));
+
+      // Start continuous counter animation
+      requestAnimationFrame(animateLiveCounter);
+
+      setTimeout(startLiveSimulation, 2000);
+    });
+  </script>
+</body>
+</html>
